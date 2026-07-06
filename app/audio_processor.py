@@ -33,9 +33,15 @@ def process_audio(
 
     for index, band in enumerate(bands):
         changed_label = f"changed{index}"
-        gain_db = (
-            band["min_gain_db"] + band["max_gain_db"]
-        ) / 2
+        gain_db = (band["min_gain_db"] + band["max_gain_db"]) / 2
+
+        print(
+            f"Band {index}: {band['min_hz']} Hz - {band['max_hz']} Hz, "
+            f"Gain: {gain_db} dB "
+            f"(average of {band['min_gain_db']} dB and "
+            f"{band['max_gain_db']} dB)",
+            flush=True,
+        )
 
         filters.append(
             f"[band{index}]volume={gain_db}dB"
