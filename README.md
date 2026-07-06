@@ -1,3 +1,15 @@
+---
+title: Room Audio Simulator
+emoji: 🐨
+colorFrom: indigo
+colorTo: purple
+sdk: gradio
+sdk_version: 6.19.0
+python_version: '3.13'
+app_file: app.py
+pinned: false
+short_description: room-audio-simulator
+---
 # Equalizer
 
 A small AI backend that estimates how a room colors the sound of a loudspeaker
