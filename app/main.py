@@ -1,5 +1,6 @@
 import gradio as gr
 
+from app.config import PASSWORD_KEY, USERNAME_KEY
 from app.pipeline import process_room_description
 
 
@@ -33,7 +34,13 @@ demo = gr.ChatInterface(
 
 
 def main() -> None:
-    demo.launch()
+    auth = (
+        (USERNAME_KEY, PASSWORD_KEY)
+        if USERNAME_KEY and PASSWORD_KEY
+        else None
+    )
+
+    demo.launch(auth=auth)
 
 
 if __name__ == "__main__":
