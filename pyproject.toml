@@ -8,6 +8,8 @@ dependencies = [
     "fastapi>=0.138.0",
     "gradio>=6.19.0",
     "openai>=2.44.0",
+    "pyroomacoustics>=0.10.1",
+    "matplotlib>=3.10.0",
     "python-dotenv>=1.2.2",
     "uvicorn[standard]>=0.49.0",
 ]

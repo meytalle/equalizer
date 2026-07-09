@@ -1,11 +1,20 @@
+import logging
 import subprocess
+
+from app.logging_config import request_logger
+
+
+logger = logging.getLogger(__name__)
 
 
 def process_audio(
     audio_file: str,
     frequency_changes: list[dict],
     output_file: str,
+    request_id: str = "-",
 ) -> str:
+    log = request_logger(logger, request_id)
+
     bands = sorted(
         frequency_changes,
         key=lambda band: band["min_hz"],
@@ -34,14 +43,6 @@ def process_audio(
     for index, band in enumerate(bands):
         changed_label = f"changed{index}"
         gain_db = (band["min_gain_db"] + band["max_gain_db"]) / 2
-
-        print(
-            f"Band {index}: {band['min_hz']} Hz - {band['max_hz']} Hz, "
-            f"Gain: {gain_db} dB "
-            f"(average of {band['min_gain_db']} dB and "
-            f"{band['max_gain_db']} dB)",
-            flush=True,
-        )
 
         filters.append(
             f"[band{index}]volume={gain_db}dB"
@@ -84,12 +85,15 @@ def process_audio(
             text=True,
         )
     except FileNotFoundError as error:
+        log.exception("ffmpeg_missing")
         raise RuntimeError(
             "ffmpeg is not installed or is not on PATH."
         ) from error
     except subprocess.CalledProcessError as error:
+        log.error("ffmpeg_failed stderr=%r", error.stderr)
         raise RuntimeError(
             f"ffmpeg failed:\n{error.stderr}"
         ) from error
 
+    log.info("ffmpeg_completed output_file=%s", output_file)
     return output_file

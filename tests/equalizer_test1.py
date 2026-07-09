@@ -1,6 +1,6 @@
 
 from app.audio_processor import process_audio
-from app.config import ASSETS_DIR, OUTPUT_DIR
+from app.configs.app_config import ASSETS_DIR, OUTPUT_DIR
 from app.validation import EXPECTED_FREQUENCY_BANDS
 
 

@@ -12,7 +12,7 @@ import json
 import statistics
 import sys
 
-from app.config import MODEL
+from app.configs.app_config import MODEL
 from app.prompts import SYSTEM_MESSAGE
 from openai import OpenAI
 

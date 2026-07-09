@@ -1,10 +1,15 @@
 import json
+import logging
 
 from openai import OpenAI
 
-from app.config import MODEL
+from app.configs.app_config import MODEL
+from app.logging_config import request_logger
 from app.prompts import SYSTEM_MESSAGE
 from app.validation import validate_frequency_changes
+
+
+logger = logging.getLogger(__name__)
 
 
 def _infer_frequency_changes(
@@ -26,10 +31,6 @@ def _infer_frequency_changes(
         response_format={"type": "json_object"},
         temperature=0,
     )
-
-    print(f"completion.model: {completion.model}")
-    print(f"completion.system_fingerprint: {completion.system_fingerprint}")
-    print(f"completion.id: {completion.id}")
 
     content = completion.choices[0].message.content
 
@@ -75,46 +76,40 @@ def _average_frequency_changes(
     return averaged_frequency_changes
 
 
-def _print_frequency_changes(
-    label: str,
-    frequency_changes: list[dict],
-) -> None:
-    print(
-        f"{label}:\n"
-        + json.dumps(frequency_changes, indent=2, ensure_ascii=False)
-    )
-
-
 def get_frequency_changes(
     room_description: str,
+    request_id: str = "-",
 ) -> list[dict]:
+    log = request_logger(logger, request_id)
+
     # Created here (not at import time) so the module can be imported without a key.
     client = OpenAI()
 
-    first_frequency_changes = _infer_frequency_changes(
-        client=client,
-        room_description=room_description,
-    )
-    second_frequency_changes = _infer_frequency_changes(
-        client=client,
-        room_description=room_description,
-    )
-    averaged_frequency_changes = _average_frequency_changes(
-        first_frequency_changes=first_frequency_changes,
-        second_frequency_changes=second_frequency_changes,
-    )
+    try:
+        first_frequency_changes = _infer_frequency_changes(
+            client=client,
+            room_description=room_description,
+        )
+        second_frequency_changes = _infer_frequency_changes(
+            client=client,
+            room_description=room_description,
+        )
+    except Exception:
+        log.exception("frequency_estimation_failed")
+        raise
 
-    _print_frequency_changes(
-        "First model frequency changes",
-        first_frequency_changes,
-    )
-    _print_frequency_changes(
-        "Second model frequency changes",
-        second_frequency_changes,
-    )
-    _print_frequency_changes(
-        "Averaged frequency changes",
-        averaged_frequency_changes,
+    try:
+        averaged_frequency_changes = _average_frequency_changes(
+            first_frequency_changes=first_frequency_changes,
+            second_frequency_changes=second_frequency_changes,
+        )
+    except Exception:
+        log.exception("average_frequency_validation_failed")
+        raise
+
+    log.info(
+        "average_frequency_changes=%s",
+        json.dumps(averaged_frequency_changes, ensure_ascii=False),
     )
 
     return averaged_frequency_changes
