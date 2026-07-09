@@ -10,65 +10,86 @@ app_file: app.py
 pinned: false
 short_description: room-audio-simulator
 ---
-# Equalizer
+# Room Audio Simulator
 
-A small AI backend that estimates how a room colors the sound of a loudspeaker
-setup and applies a corrective equalization to an audio file.
-
-You describe your room and speakers in natural language. An LLM estimates the
-room-induced gain change per frequency band, and `ffmpeg` applies those gains to
-the audio. A Gradio chat UI ties it together.
+A Gradio app that simulates how a room colors sound from a loudspeaker setup.
+You fill in room dimensions and materials; an LLM maps the inputs into a
+pyroomacoustics simulation plan, the app computes per-band gains from a room
+impulse response, and ffmpeg applies those gains to a sample audio file.
 
 ## How it works
 
 ```
-user text ──► LLM (frequency_changes_service) ──► validated bands (validation)
-                                                        │
-                                                        ▼
-                                          ffmpeg filter graph (audio_processor)
-                                                        │
-                                                        ▼
-                                              equalized audio file ──► Gradio UI
+Gradio form ──► RoomFormInput
+                    │
+                    ▼
+        LLM (room_simulation_plan_service) ──► AcousticSimulationPlan
+                    │
+                    ▼
+        pyroomacoustics (acustic_bands_calculation_service) ──► band gains
+                    │
+                    ▼
+        ffmpeg EQ (audio_processor) ──► room_simulation.mp4
+                    │
+                    ▼
+        frequency table + room diagram + audio players
 ```
 
 ## Project layout
 
-| Path                                   | Responsibility                                    |
-| -------------------------------------- | ------------------------------------------------- |
-| `app/main.py`                          | Gradio chat UI / app entry point                  |
-| `app/pipeline.py`                      | Orchestrates text -> LLM -> validation -> audio   |
-| `app/frequency_changes_service.py`     | Calls the LLM and returns the frequency bands     |
-| `app/validation.py`                    | Validates the band structure returned by the LLM  |
-| `app/audio_processor.py`               | Builds and runs the `ffmpeg` equalization command |
-| `app/prompts.py`                       | System prompt for the model                       |
-| `app/config.py`                        | Environment / configuration loading               |
+| Path | Responsibility |
+| --- | --- |
+| `app.py` | Gradio form UI and CLI entry point |
+| `app/services/room_simulation_plan_service.py` | LLM mapping to `AcousticSimulationPlan` |
+| `app/services/acustic_bands_calculation_service.py` | pyroomacoustics RIR and band gain calculation |
+| `app/services/frequency_changes_service.py` | Legacy text-to-bands LLM path (chat pipeline) |
+| `app/helpers/room_diagram_generator.py` | 3D room diagram image |
+| `app/helpers/material_resolver.py` | Material mapping and surface overlays |
+| `app/models/` | `RoomFormInput`, `AcousticSimulationPlan`, enums |
+| `app/configs/` | App and acoustic simulation configuration |
+| `app/audio_processor.py` | ffmpeg band equalization |
+| `app/pipeline.py` | Legacy chat pipeline orchestration |
+| `app/main.py` | Legacy Gradio chat UI |
 
 ## Requirements
 
 - Python >= 3.12
-- [uv](https://docs.astral.sh/uv/)
-- [ffmpeg](https://ffmpeg.org/) available on your `PATH`
-- An OpenAI API key
+- [uv](https://docs.astral.sh/uv/) (local development)
+- [ffmpeg](https://ffmpeg.org/) on `PATH`
+- OpenAI API key
 
 ## Setup
 
 ```bash
 uv sync
-cp .env.example .env   # then edit .env and add your OPENAI_API_KEY
+cp .env.example .env   # add OPENAI_API_KEY
 ```
 
 ## Run
+
+Gradio form UI (current app):
+
+```bash
+uv run python app.py
+```
+
+Legacy chat UI:
 
 ```bash
 uv run python -m app.main
 ```
 
-Then open the local URL that Gradio prints, describe your room, and the app
-returns the equalized audio.
+CLI (no UI):
+
+```bash
+uv run python app.py --cli
+```
 
 ## Configuration
 
-| Variable         | Default   | Description                  |
-| ---------------- | --------- | ---------------------------- |
-| `OPENAI_API_KEY` | (required) | OpenAI API key.             |
-| `OPENAI_MODEL`   | `gpt-4.1` | Chat model used for estimates. |
+| Variable | Default | Description |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | (required) | OpenAI API key |
+| `OPENAI_MODEL` | `gpt-4.1` | Chat model for simulation plan |
+| `USERNAME_KEY` | — | Optional Gradio basic auth username |
+| `PASSWORD_KEY` | — | Optional Gradio basic auth password |
